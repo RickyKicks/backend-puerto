@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MAREA | Control Portuario</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:#0a0e13;--surface:#111720;--border:#1e2d3d;--accent:#00d4ff;
+      --accent2:#ff6b35;--text:#c8d8e8;--muted:#4a6075;
+      --danger:#e63946;--success:#2ec4b6;--warning:#f7b731;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;min-height:100vh;
+      background-image:radial-gradient(ellipse 80% 40% at 50% -10%,rgba(0,212,255,0.07),transparent),
+      repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(30,45,61,0.3) 39px,rgba(30,45,61,0.3) 40px),
+      repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(30,45,61,0.15) 39px,rgba(30,45,61,0.15) 40px);}
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 32px;border-bottom:1px solid var(--border);background:rgba(10,14,19,0.9);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+    .brand{display:flex;align-items:center;gap:14px}
+    .brand-icon{width:40px;height:40px;background:var(--accent);clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;align-items:center;justify-content:center;font-size:18px}
+    .brand-name{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:3px;color:#fff;line-height:1}
+    .brand-sub{font-size:10px;color:var(--muted);letter-spacing:4px;text-transform:uppercase}
+    .header-right{display:flex;align-items:center;gap:20px}
+    .live-badge{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:2px;color:var(--success);text-transform:uppercase}
+    .live-dot{width:7px;height:7px;border-radius:50%;background:var(--success);animation:pulse 1.8s infinite}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.7)}}
+    .clock{color:var(--muted);font-size:12px;font-weight:300}
+    .stats-bar{display:flex;gap:1px;background:var(--border);border-bottom:1px solid var(--border)}
+    .stat-card{flex:1;padding:14px 24px;background:var(--surface);display:flex;flex-direction:column;gap:4px}
+    .stat-label{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--muted)}
+    .stat-value{font-family:'Bebas Neue';font-size:28px;letter-spacing:1px;color:#fff}
+    .stat-card:nth-child(1) .stat-value{color:var(--accent)}
+    .stat-card:nth-child(2) .stat-value{color:var(--success)}
+    .stat-card:nth-child(3) .stat-value{color:var(--warning)}
+    .stat-card:nth-child(4) .stat-value{color:var(--accent2)}
+    .stat-card:nth-child(5) .stat-value{color:var(--success)}
+    main{display:grid;grid-template-columns:340px 1fr;gap:0;height:calc(100vh - 113px)}
+    aside{border-right:1px solid var(--border);background:var(--surface);padding:24px;overflow-y:auto}
+    .panel-title{font-family:'Bebas Neue';font-size:18px;letter-spacing:3px;color:var(--accent);margin-bottom:20px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+    .form-group{margin-bottom:14px}
+    label{display:block;font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+    input,select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:9px 12px;font-family:'JetBrains Mono',monospace;font-size:12px;outline:none;transition:border-color .2s,box-shadow .2s}
+    input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(0,212,255,0.1)}
+    select option{background:var(--surface)}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .btn-primary{width:100%;padding:12px;background:var(--accent);border:none;color:#000;font-family:'Bebas Neue';font-size:16px;letter-spacing:3px;cursor:pointer;transition:background .2s,transform .1s;margin-top:6px}
+    .btn-primary:hover{background:#33ddff}
+    .btn-primary:active{transform:scale(0.98)}
+    .btn-primary:disabled{background:var(--border);color:var(--muted);cursor:not-allowed}
+    .msg{margin-top:12px;padding:10px 12px;font-size:11px;display:none}
+    .msg.ok{background:rgba(46,196,182,0.1);border-left:3px solid var(--success);color:var(--success);display:block}
+    .msg.err{background:rgba(230,57,70,0.1);border-left:3px solid var(--danger);color:var(--danger);display:block}
+    .table-panel{overflow:auto;display:flex;flex-direction:column}
+
+    /* ── Toolbar ── */
+    .toolbar{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:10}
+    .toolbar-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .search-wrap{position:relative}
+    .search-wrap input{width:200px;padding:7px 12px 7px 30px;background:var(--bg);font-size:12px}
+    .search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
+    .filter-btns{display:flex;gap:4px}
+    .filter-btn{padding:6px 0;min-width:88px;text-align:center;font-family:'JetBrains Mono';font-size:10px;letter-spacing:1px;background:transparent;border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:all .15s;text-transform:uppercase}
+    .filter-btn.active,.filter-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,0.06)}
+    .toolbar-right{display:flex;gap:8px;align-items:center}
+    .btn-icon{background:transparent;border:1px solid var(--border);color:var(--muted);padding:6px 10px;cursor:pointer;font-size:13px;transition:color .2s,border-color .2s;font-family:'JetBrains Mono';font-size:10px;letter-spacing:1px;text-transform:uppercase}
+    .btn-icon:hover{color:var(--accent);border-color:var(--accent)}
+    .btn-icon.active{color:var(--accent);border-color:var(--accent);background:rgba(0,212,255,0.06)}
+
+    /* ── Panel de filtros avanzados ── */
+    .filter-panel{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;max-height:0;overflow:hidden;transition:max-height .3s ease,padding .3s ease}
+    .filter-panel.open{max-height:300px;padding:16px 24px}
+    .filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+    .filter-field label{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+    .filter-field input,.filter-field select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 10px;font-family:'JetBrains Mono';font-size:11px;outline:none}
+    .filter-field input:focus{border-color:var(--accent)}
+    .filter-actions{display:flex;gap:8px;margin-top:12px}
+    .btn-clear-filters{padding:7px 16px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'JetBrains Mono';font-size:10px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:all .15s}
+    .btn-clear-filters:hover{border-color:var(--danger);color:var(--danger)}
+    .active-filters-badge{font-size:10px;color:var(--warning);letter-spacing:1px}
+
+    /* ── Tabla ── */
+    table{width:100%;border-collapse:collapse}
+    thead{position:sticky;top:0;background:var(--surface);z-index:9}
+    th{padding:10px 16px;text-align:left;font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);font-weight:400;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;transition:color .15s}
+    th:hover{color:var(--accent)}
+    th.sorted{color:var(--accent)}
+    .sort-icon{margin-left:4px;font-size:10px;opacity:0.6}
+    td{padding:12px 16px;border-bottom:1px solid rgba(30,45,61,0.5);vertical-align:middle}
+    tr:hover td{background:rgba(0,212,255,0.03)}
+    tr.fade-in td{animation:rowIn .3s ease forwards}
+    @keyframes rowIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+    .container-id{color:var(--accent);font-weight:600;font-size:12px;display:block;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+    .buque-name{color:#fff;display:block;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+    .ruta{color:var(--muted);font-size:11px;display:block;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+    .fecha-stack{display:flex;flex-direction:column;gap:2px}
+    .fecha-reg{color:var(--muted);font-size:10px}
+    .fecha-mod{color:var(--warning);font-size:10px}
+    .peso-badge{display:inline-block;padding:2px 8px;background:rgba(0,212,255,0.08);color:var(--accent);font-size:11px}
+    .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:600;border-radius:2px}
+    .badge::before{content:'';width:5px;height:5px;border-radius:50%}
+    .badge-en-puerto{background:rgba(0,212,255,0.12);color:var(--accent)}
+    .badge-en-puerto::before{background:var(--accent)}
+    .badge-en-transito{background:rgba(247,183,49,0.12);color:var(--warning)}
+    .badge-en-transito::before{background:var(--warning)}
+    .badge-descargado{background:rgba(46,196,182,0.12);color:var(--success)}
+    .badge-descargado::before{background:var(--success)}
+    .badge-en-espera{background:rgba(255,107,53,0.12);color:var(--accent2)}
+    .badge-en-espera::before{background:var(--accent2)}
+    .actions{display:flex;gap:6px}
+    .btn-action{padding:4px 10px;border:1px solid var(--border);background:transparent;cursor:pointer;font-family:'JetBrains Mono';font-size:10px;transition:all .15s}
+    .btn-del{color:var(--danger)}
+    .btn-del:hover{background:rgba(230,57,70,0.1);border-color:var(--danger)}
+    .btn-edit{color:var(--muted)}
+    .btn-edit:hover{color:var(--accent);border-color:var(--accent)}
+    .empty-state{text-align:center;padding:60px 0;color:var(--muted)}
+    .empty-state .big{font-family:'Bebas Neue';font-size:48px;color:var(--border)}
+    .empty-state p{margin-top:8px;font-size:12px}
+    .spinner{display:none;text-align:center;padding:40px;color:var(--accent);font-size:11px;letter-spacing:3px}
+    .spinner.show{display:block}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+    .spinner span{animation:blink 1s infinite}
+    ::-webkit-scrollbar{width:6px;height:6px}
+    ::-webkit-scrollbar-track{background:var(--bg)}
+    ::-webkit-scrollbar-thumb{background:var(--border)}
+
+    /* ── Modal Edición ── */
+    .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+    .modal-overlay.show{display:flex}
+    .modal{background:var(--surface);border:1px solid var(--border);padding:28px;width:420px;max-width:95vw;position:relative;max-height:90vh;overflow-y:auto}
+    .modal-title{font-family:'Bebas Neue';font-size:20px;letter-spacing:3px;color:var(--accent);margin-bottom:20px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+    .modal-actions{display:flex;gap:10px;margin-top:18px}
+    .btn-save{flex:1;padding:11px;background:var(--accent);border:none;color:#000;font-family:'Bebas Neue';font-size:15px;letter-spacing:2px;cursor:pointer;transition:background .2s}
+    .btn-save:hover{background:#33ddff}
+    .btn-cancel-modal{flex:1;padding:11px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'Bebas Neue';font-size:15px;letter-spacing:2px;cursor:pointer;transition:all .2s}
+    .btn-cancel-modal:hover{border-color:var(--danger);color:var(--danger)}
+    .modal-msg{margin-top:10px;padding:8px 12px;font-size:11px;display:none}
+    .modal-msg.err{background:rgba(230,57,70,0.1);border-left:3px solid var(--danger);color:var(--danger);display:block}
+
+    /* ── Modal Contraseña ── */
+    .pass-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:300;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+    .pass-overlay.show{display:flex}
+    .pass-box{background:var(--surface);border:1px solid var(--border);padding:28px;width:360px;max-width:95vw}
+    .pass-box.mode-delete{border-color:var(--danger)}
+    .pass-title{font-family:'Bebas Neue';font-size:18px;letter-spacing:3px;margin-bottom:6px}
+    .pass-title.edit{color:var(--accent)}
+    .pass-title.delete{color:var(--danger)}
+    .pass-sub{font-size:11px;color:var(--muted);margin-bottom:18px;line-height:1.6}
+    .pass-box input{margin-bottom:14px}
+    .pass-actions{display:flex;gap:10px}
+    .btn-confirm{flex:1;padding:10px;border:none;color:#fff;font-family:'Bebas Neue';font-size:14px;letter-spacing:2px;cursor:pointer;transition:opacity .2s}
+    .btn-confirm.edit{background:var(--accent);color:#000}
+    .btn-confirm.delete{background:var(--danger)}
+    .btn-confirm:hover{opacity:0.85}
+    .pass-msg{margin-top:10px;font-size:11px;color:var(--danger);display:none}
+    .pass-msg.show{display:block}
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">⚓</div>
+    <div>
+      <div class="brand-name">MAREA</div>
+      <div class="brand-sub">Sistema de Control Portuario · AWS Lambda + DynamoDB</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>Live</div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<div class="stats-bar">
+  <div class="stat-card"><div class="stat-label">Total Registros</div><div class="stat-value" id="s-total">0</div></div>
+  <div class="stat-card"><div class="stat-label">En Puerto</div><div class="stat-value" id="s-puerto">0</div></div>
+  <div class="stat-card"><div class="stat-label">En Tránsito</div><div class="stat-value" id="s-transito">0</div></div>
+  <div class="stat-card"><div class="stat-label">En Espera</div><div class="stat-value" id="s-espera">0</div></div>
+  <div class="stat-card"><div class="stat-label">Descargados</div><div class="stat-value" id="s-descargado">0</div></div>
+</div>
+
+<main>
+  <aside>
+    <div class="panel-title">▸ Nuevo Registro</div>
+    <div class="form-group">
+      <label>ID Contenedor *</label>
+      <input type="text" id="f-contenedor" placeholder="MSCU1234567">
+    </div>
+    <div class="form-group">
+      <label>Buque / Embarcación *</label>
+      <input type="text" id="f-buque" placeholder="Ever Given">
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Origen</label><input type="text" id="f-origen" placeholder="Shanghai"></div>
+      <div class="form-group"><label>Destino</label><input type="text" id="f-destino" placeholder="Manzanillo"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tipo de Carga</label>
+        <select id="f-tipo">
+          <option value="General">General</option>
+          <option value="Refrigerado">Refrigerado</option>
+          <option value="Peligroso">Peligroso</option>
+          <option value="Granel">Granel</option>
+          <option value="Vehículos">Vehículos</option>
+          <option value="Partes de Vehículos">Partes de Vehículos</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Peso (ton)</label>
+        <input type="number" id="f-peso" placeholder="0" min="0" step="0.1">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Estado *</label>
+      <select id="f-estado">
+        <option value="En Puerto">En Puerto</option>
+        <option value="En Tránsito">En Tránsito</option>
+        <option value="En Espera">En Espera</option>
+        <option value="Descargado">Descargado</option>
+      </select>
+    </div>
+    <button class="btn-primary" id="btn-guardar" onclick="guardar()">⊕ Registrar Contenedor</button>
+    <div class="msg" id="form-msg"></div>
+  </aside>
+
+  <div class="table-panel">
+
+    <!-- Toolbar principal -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="text" id="search" placeholder="Buscar..." oninput="renderTable()">
+        </div>
+        <div class="filter-btns">
+      
+          
+          <button class="filter-btn active" onclick="setFilter('todos',this)">Todos</button>
+          <button class="filter-btn" onclick="setFilter('En Puerto',this)">Puerto</button>
+          <button class="filter-btn" onclick="setFilter('En Tránsito',this)">Tránsito</button>
+          <button class="filter-btn" onclick="setFilter('En Espera',this)">Espera</button>
+          <button class="filter-btn" onclick="setFilter('Descargado',this)">Descargado</button>
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <span class="active-filters-badge" id="active-badge" style="display:none">⚑ Filtros activos</span>
+        <button class="btn-icon" id="btn-filtros" onclick="toggleFiltros()">⚙ Filtros</button>
+        <button class="btn-icon" onclick="cargar()" title="Actualizar">↻ Actualizar</button>
+      </div>
+    </div>
+
+    <!-- Panel de filtros avanzados -->
+    <div class="filter-panel" id="filter-panel">
+      <div class="filter-grid">
+        <div class="filter-field">
+          <label>Peso mínimo (ton)</label>
+          <input type="number" id="fp-peso-min" placeholder="0" min="0" oninput="renderTable()">
+        </div>
+        <div class="filter-field">
+          <label>Peso máximo (ton)</label>
+          <input type="number" id="fp-peso-max" placeholder="999" min="0" oninput="renderTable()">
+        </div>
+        <div class="filter-field">
+          <label>Origen</label>
+          <input type="text" id="fp-origen" placeholder="Shanghai..." oninput="renderTable()">
+        </div>
+        <div class="filter-field">
+          <label>Destino</label>
+          <input type="text" id="fp-destino" placeholder="Manzanillo..." oninput="renderTable()">
+        </div>
+        <div class="filter-field">
+          <label>Fecha registro desde</label>
+          <input type="date" id="fp-fecha-desde" oninput="renderTable()">
+        </div>
+      </div>
+      <div class="filter-actions">
+        <button class="btn-clear-filters" onclick="limpiarFiltros()">✕ Limpiar filtros</button>
+      </div>
+    </div>
+
+    <div class="spinner" id="spinner"><span>Cargando datos desde DynamoDB...</span></div>
+
+    <table id="table">
+      <thead>
+        <tr>
+          <th onclick="sortBy('contenedor')">Contenedor <span class="sort-icon" id="si-contenedor"></span></th>
+          <th onclick="sortBy('buque')">Buque <span class="sort-icon" id="si-buque"></span></th>
+          <th onclick="sortBy('origen')">Ruta <span class="sort-icon" id="si-origen"></span></th>
+          <th onclick="sortBy('tipo')">Tipo <span class="sort-icon" id="si-tipo"></span></th>
+          <th onclick="sortBy('peso')">Peso <span class="sort-icon" id="si-peso"></span></th>
+          <th onclick="sortBy('estado')">Estado <span class="sort-icon" id="si-estado"></span></th>
+          <th onclick="sortBy('fechaRegistro')">Fechas <span class="sort-icon" id="si-fechaRegistro"></span></th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty-state" id="empty" style="display:none">
+      <div class="big">⚓</div>
+      <p>No hay registros que coincidan con los filtros.</p>
+    </div>
+  </div>
+</main>
+
+<!-- Modal Edición -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-title">✎ Editar Contenedor</div>
+    <input type="hidden" id="m-id">
+    <div class="form-group"><label>ID Contenedor *</label><input type="text" id="m-contenedor"></div>
+    <div class="form-group"><label>Buque / Embarcación *</label><input type="text" id="m-buque"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Origen</label><input type="text" id="m-origen"></div>
+      <div class="form-group"><label>Destino</label><input type="text" id="m-destino"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tipo de Carga</label>
+        <select id="m-tipo">
+          <option value="General">General</option>
+          <option value="Refrigerado">Refrigerado</option>
+          <option value="Peligroso">Peligroso</option>
+          <option value="Granel">Granel</option>
+          <option value="Vehículos">Vehículos</option>
+          <option value="Partes de Vehículos">Partes de Vehículos</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Peso (ton)</label><input type="number" id="m-peso" min="0" step="0.1"></div>
+    </div>
+    <div class="form-group">
+      <label>Estado *</label>
+      <select id="m-estado">
+        <option value="En Puerto">En Puerto</option>
+        <option value="En Tránsito">En Tránsito</option>
+        <option value="En Espera">En Espera</option>
+        <option value="Descargado">Descargado</option>
+      </select>
+    </div>
+    <div class="modal-msg" id="modal-msg"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel-modal" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn-save" onclick="guardarEdicion()">✔ Guardar Cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Contraseña -->
+<div class="pass-overlay" id="pass-overlay">
+  <div class="pass-box" id="pass-box">
+    <div class="pass-title" id="pass-title">🔒 Verificación</div>
+    <div class="pass-sub" id="pass-sub">Ingresa la contraseña para continuar.</div>
+    <input type="password" id="pass-input" placeholder="Contraseña de administrador">
+    <div class="pass-msg" id="pass-msg">✕ Contraseña incorrecta.</div>
+    <div class="pass-actions">
+      <button class="btn-cancel-modal" onclick="cerrarPass()">Cancelar</button>
+      <button class="btn-confirm" id="btn-confirm" onclick="confirmarPass()">Continuar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_URL       = 'https://f37717k4w5.execute-api.us-east-1.amazonaws.com';
+  const ADMIN_PASSWORD = 'puerto2024';
+
+  let inventario   = [];
+  let filtro       = 'todos';
+  let sortKey      = 'fechaRegistro';
+  let sortDir      = 'desc';
+  let pendingId    = null;
+  let pendingMode  = null;
+
+  setInterval(() => {
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString('es-MX');
+  }, 1000);
+
+  document.getElementById('btn-filtros').style.display = 'none';
+
+  // ── Carga ──
+  async function cargar() {
+    document.getElementById('spinner').classList.add('show');
+    document.getElementById('empty').style.display = 'none';
+    try {
+      const res = await fetch(`${API_URL}/api/inventory`);
+      inventario = await res.json();
+      renderTable();
+      updateStats();
+    } catch (e) {
+      console.error('Error al cargar:', e);
+    } finally {
+      document.getElementById('spinner').classList.remove('show');
+    }
+  }
+
+  function updateStats() {
+    document.getElementById('s-total').textContent      = inventario.length;
+    document.getElementById('s-puerto').textContent     = inventario.filter(i => i.estado === 'En Puerto').length;
+    document.getElementById('s-transito').textContent   = inventario.filter(i => i.estado === 'En Tránsito').length;
+    document.getElementById('s-espera').textContent     = inventario.filter(i => i.estado === 'En Espera').length;
+    document.getElementById('s-descargado').textContent = inventario.filter(i => i.estado === 'Descargado').length;
+  }
+
+function setFilter(f, btn) {
+  filtro = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  // Mostrar/ocultar botón de filtros según pestaña activa
+  document.getElementById('btn-filtros').style.display = f === 'todos' ? 'none' : 'inline-block';
+  // Cerrar panel si se vuelve a Todos
+  if (f === 'todos') {
+    document.getElementById('filter-panel').classList.remove('open');
+  }
+  renderTable();
+}
+
+  // ── Filtros avanzados ──
+  function toggleFiltros() {
+    const panel = document.getElementById('filter-panel');
+    const btn   = document.getElementById('btn-filtros');
+    panel.classList.toggle('open');
+    btn.classList.toggle('active');
+  }
+
+  function limpiarFiltros() {
+    ['fp-peso-min','fp-peso-max','fp-origen','fp-destino','fp-fecha-desde']
+      .forEach(id => document.getElementById(id).value = '');
+    renderTable();
+  }
+
+  function getFiltrosAvanzados() {
+    return {
+      pesoMin:     parseFloat(document.getElementById('fp-peso-min').value) || null,
+      pesoMax:     parseFloat(document.getElementById('fp-peso-max').value) || null,
+      origen:      document.getElementById('fp-origen').value.trim().toLowerCase(),
+      destino:     document.getElementById('fp-destino').value.trim().toLowerCase(),
+      fechaDesde:  document.getElementById('fp-fecha-desde').value,
+      
+    };
+  }
+
+  function hayFiltrosActivos(f) {
+    return f.pesoMin !== null || f.pesoMax !== null || f.origen || f.destino || f.fechaDesde || f.fechaHasta;
+  }
+
+  // ── Ordenamiento ──
+  function sortBy(key) {
+    if (sortKey === key) {
+      sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      sortKey = key;
+      sortDir = 'asc';
+    }
+    updateSortIcons();
+    renderTable();
+  }
+
+  function updateSortIcons() {
+    const cols = ['contenedor','buque','origen','tipo','peso','estado','fechaRegistro'];
+    cols.forEach(k => {
+      const el = document.getElementById('si-' + k);
+      if (!el) return;
+      el.textContent = sortKey === k ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+    });
+    document.querySelectorAll('th').forEach(th => th.classList.remove('sorted'));
+  }
+
+  function fmtFecha(iso) {
+    if (!iso) return null;
+    const d = new Date(iso);
+    return d.toLocaleDateString('es-MX') + ' ' + d.toLocaleTimeString('es-MX', {hour:'2-digit',minute:'2-digit'});
+  }
+
+  // ── Render principal ──
+  function renderTable() {
+    const q  = document.getElementById('search').value.toLowerCase();
+    const fa = getFiltrosAvanzados();
+
+    // Badge de filtros activos
+    document.getElementById('active-badge').style.display = hayFiltrosActivos(fa) ? 'inline' : 'none';
+
+    let data = [...inventario];
+
+    // Filtro de estado
+    if (filtro !== 'todos') data = data.filter(i => i.estado === filtro);
+
+    // Búsqueda de texto general
+    if (q) data = data.filter(i =>
+      (i.contenedor||'').toLowerCase().includes(q) ||
+      (i.buque||'').toLowerCase().includes(q) ||
+      (i.origen||'').toLowerCase().includes(q) ||
+      (i.destino||'').toLowerCase().includes(q) ||
+      (i.tipo||'').toLowerCase().includes(q)
+    );
+
+    // Filtro de peso
+    if (fa.pesoMin !== null) data = data.filter(i => parseFloat(i.peso) >= fa.pesoMin);
+    if (fa.pesoMax !== null) data = data.filter(i => parseFloat(i.peso) <= fa.pesoMax);
+
+    // Filtro de origen y destino
+    if (fa.origen)  data = data.filter(i => (i.origen||'').toLowerCase().includes(fa.origen));
+    if (fa.destino) data = data.filter(i => (i.destino||'').toLowerCase().includes(fa.destino));
+
+    // Filtro de fechas
+    if (fa.fechaDesde) {
+      const desde = new Date(fa.fechaDesde);
+      data = data.filter(i => i.fechaRegistro && new Date(i.fechaRegistro) >= desde);
+    }
+
+    // Ordenamiento
+    if (sortKey) {
+      data.sort((a, b) => {
+        let va = a[sortKey] ?? '';
+        let vb = b[sortKey] ?? '';
+        if (sortKey === 'peso') { va = parseFloat(va)||0; vb = parseFloat(vb)||0; }
+        else if (sortKey === 'fechaRegistro') { va = new Date(va||0); vb = new Date(vb||0); }
+        else { va = String(va).toLowerCase(); vb = String(vb).toLowerCase(); }
+        if (va < vb) return sortDir === 'asc' ? -1 :  1;
+        if (va > vb) return sortDir === 'asc' ?  1 : -1;
+        return 0;
+      });
+    }
+
+    const tbody = document.getElementById('tbody');
+    document.getElementById('empty').style.display = data.length === 0 ? 'block' : 'none';
+
+    tbody.innerHTML = data.map(item => {
+      const estadoClass = 'badge-' + item.estado.toLowerCase()
+        .replace(/ /g,'-').replace(/á/g,'a').replace(/é/g,'e').replace(/í/g,'i');
+      const reg = fmtFecha(item.fechaRegistro);
+      const mod = fmtFecha(item.fechaModificacion);
+      return `
+      <tr class="fade-in">
+        <td><span class="container-id" title="${item.contenedor||''}">${item.contenedor||'-'}</span></td>
+        <td><span class="buque-name" title="${item.buque||''}">${item.buque||'-'}</span></td>
+        <td><span class="ruta" title="${item.origen||'?'} → ${item.destino||'?'}">${item.origen||'?'} → ${item.destino||'?'}</span></td>
+        <td>${item.tipo||'General'}</td>
+        <td>${item.peso?`<span class="peso-badge">${item.peso} t</span>`:'-'}</td>
+        <td><span class="badge ${estadoClass}">${item.estado}</span></td>
+        <td>
+          <div class="fecha-stack">
+            <span class="fecha-reg"> ${reg||'-'}</span>
+            ${mod?`<span class="fecha-mod">✎ ${mod}</span>`:''}
+          </div>
+        </td>
+        <td>
+          <div class="actions">
+            <button class="btn-action btn-edit" onclick="pedirPass('${item.id}','edit')">✎ Editar</button>
+            <button class="btn-action btn-del"  onclick="pedirPass('${item.id}','delete')">✕ Borrar</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ── Guardar nuevo ──
+  async function guardar() {
+    const btn = document.getElementById('btn-guardar');
+    const msg = document.getElementById('form-msg');
+    msg.className = 'msg';
+    const body = {
+      contenedor: document.getElementById('f-contenedor').value.trim().toUpperCase(),
+      buque:      document.getElementById('f-buque').value.trim(),
+      origen:     document.getElementById('f-origen').value.trim(),
+      destino:    document.getElementById('f-destino').value.trim(),
+      tipo:       document.getElementById('f-tipo').value,
+      peso:       document.getElementById('f-peso').value,
+      estado:     document.getElementById('f-estado').value,
+    };
+    if (!body.contenedor || !body.buque) {
+      msg.textContent = '⚠ ID de contenedor y buque son requeridos.';
+      msg.className = 'msg err'; return;
+    }
+    if (inventario.some(i => i.contenedor === body.contenedor)) {
+      msg.textContent = '⚠ El contenedor ' + body.contenedor + ' ya existe en el sistema.';
+      msg.className = 'msg err'; return;
+    }
+    btn.disabled = true; btn.textContent = 'Guardando...';
+    try {
+      const res = await fetch(`${API_URL}/api/inventory`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      inventario.unshift(data);
+      renderTable(); updateStats();
+      msg.textContent = `✔ Contenedor ${data.contenedor} registrado correctamente.`;
+      msg.className = 'msg ok';
+      ['f-contenedor','f-buque','f-origen','f-destino','f-peso'].forEach(id => document.getElementById(id).value = '');
+      setTimeout(() => { msg.className = 'msg'; }, 4000);
+    } catch (e) {
+      msg.textContent = '✕ Error: ' + e.message;
+      msg.className = 'msg err';
+    } finally {
+      btn.disabled = false; btn.textContent = '⊕ Registrar Contenedor';
+    }
+  }
+
+  // ── Modal Contraseña ──
+  function pedirPass(id, mode) {
+    pendingId = id; pendingMode = mode;
+    document.getElementById('pass-input').value = '';
+    document.getElementById('pass-msg').className = 'pass-msg';
+    const title = document.getElementById('pass-title');
+    const sub   = document.getElementById('pass-sub');
+    const box   = document.getElementById('pass-box');
+    const btn   = document.getElementById('btn-confirm');
+    if (mode === 'delete') {
+      title.textContent = '⚠ Confirmar Eliminación';
+      title.className   = 'pass-title delete';
+      sub.textContent   = 'Esta acción es irreversible. Ingresa la contraseña para continuar.';
+      box.className     = 'pass-box mode-delete';
+      btn.className     = 'btn-confirm delete';
+      btn.textContent   = 'Eliminar';
+    } else {
+      title.textContent = '🔒 Verificación Requerida';
+      title.className   = 'pass-title edit';
+      sub.textContent   = 'Ingresa la contraseña para editar este registro.';
+      box.className     = 'pass-box';
+      btn.className     = 'btn-confirm edit';
+      btn.textContent   = 'Continuar';
+    }
+    document.getElementById('pass-overlay').classList.add('show');
+    setTimeout(() => document.getElementById('pass-input').focus(), 100);
+  }
+
+  function cerrarPass() {
+    pendingId = null; pendingMode = null;
+    document.getElementById('pass-overlay').classList.remove('show');
+  }
+
+  async function confirmarPass() {
+    const pass    = document.getElementById('pass-input').value.trim();
+    const passMsg = document.getElementById('pass-msg');
+    if (pass !== ADMIN_PASSWORD) {
+      passMsg.textContent = '✕ Contraseña incorrecta.';
+      passMsg.className   = 'pass-msg show';
+      document.getElementById('pass-input').value = '';
+      return;
+    }
+    const id   = pendingId;
+    const mode = pendingMode;
+    cerrarPass();
+    if (mode === 'delete') {
+      await ejecutarEliminar(id);
+    } else {
+      abrirModal(id);
+    }
+  }
+
+  // ── Modal Edición ──
+  function abrirModal(id) {
+    const item = inventario.find(i => i.id === id);
+    if (!item) return;
+    document.getElementById('m-id').value         = item.id;
+    document.getElementById('m-contenedor').value  = item.contenedor || '';
+    document.getElementById('m-buque').value       = item.buque || '';
+    document.getElementById('m-origen').value      = item.origen || '';
+    document.getElementById('m-destino').value     = item.destino || '';
+    document.getElementById('m-tipo').value        = item.tipo || 'General';
+    document.getElementById('m-peso').value        = item.peso || '';
+    document.getElementById('m-estado').value      = item.estado || 'En Puerto';
+    document.getElementById('modal-msg').className = 'modal-msg';
+    document.getElementById('modal-overlay').classList.add('show');
+  }
+
+  function cerrarModal() {
+    document.getElementById('modal-overlay').classList.remove('show');
+  }
+
+  async function guardarEdicion() {
+    const id         = document.getElementById('m-id').value;
+    const contenedor = document.getElementById('m-contenedor').value.trim().toUpperCase();
+    const buque      = document.getElementById('m-buque').value.trim();
+    const origen     = document.getElementById('m-origen').value.trim();
+    const destino    = document.getElementById('m-destino').value.trim();
+    const tipo       = document.getElementById('m-tipo').value;
+    const peso       = document.getElementById('m-peso').value;
+    const estado     = document.getElementById('m-estado').value;
+    const modalMsg   = document.getElementById('modal-msg');
+
+    if (!contenedor || !buque) {
+      modalMsg.textContent = '⚠ ID de contenedor y buque son requeridos.';
+      modalMsg.className = 'modal-msg err'; return;
+    }
+    if (inventario.some(i => i.contenedor === contenedor && i.id !== id)) {
+      modalMsg.textContent = '⚠ El ID ' + contenedor + ' ya está asignado a otro contenedor.';
+      modalMsg.className = 'modal-msg err'; return;
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/inventory/${id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contenedor, buque, origen, destino, tipo, peso, estado })
+      });
+      if (!res.ok) throw new Error('Error al guardar');
+      const fechaModificacion = new Date().toISOString();
+      const item = inventario.find(i => i.id === id);
+      Object.assign(item, { contenedor, buque, origen, destino, tipo, peso, estado, fechaModificacion });
+      renderTable(); updateStats();
+      cerrarModal();
+    } catch (e) {
+      modalMsg.textContent = '✕ Error: ' + e.message;
+      modalMsg.className = 'modal-msg err';
+    }
+  }
+
+  // ── Eliminar ──
+async function ejecutarEliminar(id) {
+  try {
+    await fetch(`${API_URL}/api/inventory/${id}`, { method: 'DELETE' });
+    inventario = inventario.filter(i => i.id !== id);
+    renderTable(); updateStats();
+    showToast('✔ Registro eliminado correctamente.');
+  } catch (e) { console.error('Error al eliminar:', e); }
+}
+
+  // Teclado
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { cerrarModal(); cerrarPass(); }
+    if (e.key === 'Enter' && document.getElementById('pass-overlay').classList.contains('show')) confirmarPass();
+  });
+
+  function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+  updateSortIcons();
+  cargar();
+</script>
+<div class="toast" id="toast"></div>
+</body>
+</html>
