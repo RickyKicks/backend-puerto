@@ -273,7 +273,7 @@
           <input type="text" id="fp-destino" placeholder="Manzanillo..." oninput="renderTable()">
         </div>
         <div class="filter-field">
-          <label>Fecha registro desde</label>
+          <label>Fecha registro</label>
           <input type="date" id="fp-fecha-desde" oninput="renderTable()">
         </div>
       </div>
@@ -407,11 +407,13 @@ function setFilter(f, btn) {
   filtro = f;
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  // Mostrar/ocultar botón de filtros según pestaña activa
   document.getElementById('btn-filtros').style.display = f === 'todos' ? 'none' : 'inline-block';
-  // Cerrar panel si se vuelve a Todos
   if (f === 'todos') {
+    // Cerrar panel y limpiar todos los filtros
     document.getElementById('filter-panel').classList.remove('open');
+    document.getElementById('btn-filtros').classList.remove('active');
+    ['fp-peso-min','fp-peso-max','fp-origen','fp-destino','fp-fecha-desde']
+      .forEach(id => document.getElementById(id).value = '');
   }
   renderTable();
 }
@@ -504,11 +506,13 @@ function setFilter(f, btn) {
     if (fa.destino) data = data.filter(i => (i.destino||'').toLowerCase().includes(fa.destino));
 
     // Filtro de fechas
-    if (fa.fechaDesde) {
-      const desde = new Date(fa.fechaDesde);
-      data = data.filter(i => i.fechaRegistro && new Date(i.fechaRegistro) >= desde);
-    }
-
+   if (fa.fechaDesde) {
+  data = data.filter(i => {
+    if (!i.fechaRegistro) return false;
+    const diaRegistro = new Date(i.fechaRegistro).toLocaleDateString('en-CA'); // formato YYYY-MM-DD
+    return diaRegistro === fa.fechaDesde;
+  });
+}
     // Ordenamiento
     if (sortKey) {
       data.sort((a, b) => {
